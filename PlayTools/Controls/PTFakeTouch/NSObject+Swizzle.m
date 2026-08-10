@@ -157,7 +157,7 @@ __attribute__((visibility("hidden")))
     return NO;
 }
 
-- (void) hook_setCurrentSubscription:(VSSubscription *)currentSubscription {
+- (void) hook_setCurrentSubscription:(id)currentSubscription {
     // do nothing
 }
 
@@ -258,6 +258,20 @@ bool menuWasCreated = false;
     // This might need refactor soon
     if(@available(iOS 16.3, *)) {
         if ([[PlaySettings shared] resizableWindow]) {
+            // Scene-level settings must be overridden here too. Apps that never read
+            // -[UIScreen bounds] would otherwise get a canvas sized to the whole
+            // display, rendering their UI far larger than the window can show.
+            // Note: -frame lives on FBSSceneSettingsCore on current systems, and the
+            // @available(iOS 17.1) check below is false under Mac Catalyst, so probe
+            // for the method instead - objc_getClass() returning nil swizzles silently.
+            Class settingsCore = objc_getClass("FBSSceneSettingsCore");
+            if (settingsCore && class_getInstanceMethod(settingsCore, @selector(frame)))
+                [settingsCore swizzleExchangeMethod:@selector(frame) withMethod:@selector(hook_frame)];
+            else
+                [objc_getClass("FBSSceneSettings") swizzleInstanceMethod:@selector(frame) withMethod:@selector(hook_frame)];
+            [objc_getClass("FBSSceneSettings") swizzleInstanceMethod:@selector(bounds) withMethod:@selector(hook_bounds)];
+            [objc_getClass("FBSDisplayMode") swizzleInstanceMethod:@selector(size) withMethod:@selector(hook_size)];
+
             [objc_getClass("_UIApplicationInfoParser") swizzleInstanceMethod:NSSelectorFromString(@"requiresFullScreen") withMethod:@selector(hook_requiresFullScreen)];
             [objc_getClass("UIScreen") swizzleInstanceMethod:@selector(bounds) withMethod:@selector(hook_boundsResizable)];
             [objc_getClass("UIScreen") swizzleInstanceMethod:@selector(nativeScale) withMethod:@selector(hook_nativeScale)];

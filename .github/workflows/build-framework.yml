@@ -1,0 +1,41 @@
+name: Build PlayTools framework
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "fix/**"
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install SwiftLint
+        run: brew install swiftlint
+
+      - name: Build (Mac Catalyst)
+        run: |
+          xcodebuild -project PlayTools.xcodeproj \
+            -scheme PlayTools \
+            -configuration Release \
+            -destination 'platform=macOS,variant=Mac Catalyst,arch=arm64' \
+            -derivedDataPath ./DD \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Ad-hoc sign
+        run: |
+          codesign -f -s - ./DD/Build/Products/Release-maccatalyst/PlayTools.framework
+          codesign -dv ./DD/Build/Products/Release-maccatalyst/PlayTools.framework
+
+      - name: Package (tar preserves the framework symlinks)
+        run: |
+          cd ./DD/Build/Products/Release-maccatalyst
+          tar czf "$GITHUB_WORKSPACE/PlayTools.framework.tar.gz" PlayTools.framework
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PlayTools-framework-maccatalyst
+          path: PlayTools.framework.tar.gz
