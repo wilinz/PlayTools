@@ -21,18 +21,18 @@ jobs:
             -scheme PlayTools \
             -configuration Release \
             -destination 'platform=macOS,variant=Mac Catalyst,arch=arm64' \
-            -derivedDataPath ./DD \
+            -derivedDataPath "$RUNNER_TEMP/DD" \
             CODE_SIGNING_ALLOWED=NO \
             build
 
       - name: Ad-hoc sign
         run: |
-          codesign -f -s - ./DD/Build/Products/Release-maccatalyst/PlayTools.framework
-          codesign -dv ./DD/Build/Products/Release-maccatalyst/PlayTools.framework
+          codesign -f -s - "$RUNNER_TEMP/DD/Build/Products/Release-maccatalyst/PlayTools.framework"
+          codesign -dv "$RUNNER_TEMP/DD/Build/Products/Release-maccatalyst/PlayTools.framework"
 
       - name: Package (tar preserves the framework symlinks)
         run: |
-          cd ./DD/Build/Products/Release-maccatalyst
+          cd "$RUNNER_TEMP/DD/Build/Products/Release-maccatalyst"
           tar czf "$GITHUB_WORKSPACE/PlayTools.framework.tar.gz" PlayTools.framework
 
       - uses: actions/upload-artifact@v4
